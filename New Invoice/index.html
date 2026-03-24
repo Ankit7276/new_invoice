@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice Generator</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+body{
+    font-family:'Poppins',sans-serif;
+    background:#f4f6fb;
+    padding:20px;
+}
+
+/* CONTAINER */
+.container{
+    max-width:900px;
+    margin:auto;
+    background:#fff;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 10px 25px rgba(0,0,0,0.2);
+}
+
+h2{margin-top:15px;}
+
+/* INPUT */
+input,select{
+    width:100%;
+    padding:10px;
+    margin:8px 0;
+    border-radius:6px;
+    border:1px solid #ccc;
+}
+
+/* BUTTON */
+.btn{
+    padding:10px 15px;
+    border:none;
+    border-radius:6px;
+    margin:5px;
+    color:white;
+    cursor:pointer;
+}
+
+#add-item{background:#4f46e5;}
+.green{background:#28a745;}
+.red{background:#dc3545;}
+.whatsapp{background:#25D366;}
+
+/* TABLE */
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:8px;
+    text-align:center;
+}
+
+th{background:#f1f1f1;}
+
+.total{
+    text-align:right;
+    margin-top:10px;
+}
+
+/* HIDE PRINT AREA ON SCREEN */
+#print-area{
+    display:none;
+}
+
+/* PRINT */
+@media print{
+
+@page{
+    size:A4;
+    margin:12mm;
+}
+
+body{
+    background:white !important;
+}
+
+.container{
+    box-shadow:none;
+}
+
+/* HIDE UI */
+#form-area,
+#invoice-table,
+.total,
+.btn{
+    display:none !important;
+}
+
+/* SHOW PRINT */
+#print-area{
+    display:block !important;
+}
+
+/* PRINT TABLE */
+#print-area table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+#print-area th{
+    background:black;
+    color:white;
+}
+
+#print-area th,#print-area td{
+    border:1px solid black;
+    padding:8px;
+}
+
+}
+
+/* MOBILE */
+@media(max-width:600px){
+    .container{padding:15px;}
+    table{font-size:12px;}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div id="form-area">
+
+<h2>Shop Details</h2>
+<input id="shop-name" placeholder="Shop Name">
+<input id="shop-phone" placeholder="Phone">
+<input id="shop-address" placeholder="Address">
+
+<h2>Invoice</h2>
+<input id="invoice-number" placeholder="Invoice Number">
+<input type="date" id="invoice-date">
+
+<h2>Customer</h2>
+<input id="customer-name" placeholder="Customer Name">
+<input id="customer-phone" placeholder="Phone">
+
+<h2>Add Item</h2>
+<input id="item-name" placeholder="Item Name">
+
+<select id="uom">
+<option value="">Select UOM</option>
+<option>NOS.</option>
+<option>PCS</option>
+<option>BOX</option>
+<option>KG</option>
+<option>GM</option>
+<option>MTRS</option>
+<option>LTR</option>
+</select>
+
+<input id="qty" type="number" placeholder="Qty">
+<input id="rate" type="number" placeholder="Rate">
+<input id="value" readonly placeholder="Value">
+
+<button id="add-item" class="btn">Add Item</button>
+<button id="print-btn" class="btn green">Print</button>
+<a href="gst.html">
+    <button class="btn red">GST</button>
+</a>
+<button id="whatsapp-btn" class="btn whatsapp">WhatsApp</button>
+<button id="clear-btn" class="btn red">Clear</button>
+
+
+</div>
+
+<table id="invoice-table">
+<thead>
+<tr>
+<th>Sr</th>
+<th>Item</th>
+<th>UOM</th>
+<th>Qty</th>
+<th>Rate</th>
+<th>Value</th>
+<th>X</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<h2 class="total">Total: ₹ <span id="grand-total">0</span></h2>
+
+<!-- PRINT AREA -->
+<div id="print-area">
+
+<div style="display:flex;justify-content:space-between;border-bottom:2px solid black;">
+<div>
+<h2 id="p-shop"></h2>
+<p id="p-address"></p>
+<p id="p-phone"></p>
+</div>
+
+<div style="text-align:right;">
+<h1>INVOICE</h1>
+<p>No: <span id="p-invoice"></span></p>
+<p>Date: <span id="p-date"></span></p>
+</div>
+</div>
+
+<div style="margin-top:10px;">
+<b>Customer:</b><br>
+<span id="p-customer"></span><br>
+<span id="p-customer-phone"></span>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>Sr</th>
+<th>Item</th>
+<th>UOM</th>
+<th>Qty</th>
+<th>Rate</th>
+<th>Amount</th>
+</tr>
+</thead>
+<tbody id="p-body"></tbody>
+</table>
+
+<div style="text-align:right;margin-top:10px;">
+<h3>Total: ₹ <span id="p-total"></span></h3>
+</div>
+
+<div style="text-align:center;margin-top:20px;">
+Thank You • Visit Again
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+let items=[];
+
+const qty=document.getElementById("qty");
+const rate=document.getElementById("rate");
+const value=document.getElementById("value");
+
+/* AUTO CALC */
+qty.oninput=rate.oninput=()=>{
+value.value=(parseFloat(qty.value||0)*parseFloat(rate.value||0)).toFixed(2);
+};
+
+/* RENDER */
+function render(){
+let body=document.querySelector("#invoice-table tbody");
+body.innerHTML="";
+let total=0;
+
+items.forEach((it,i)=>{
+total+=+it.value;
+
+body.innerHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${it.name}</td>
+<td>${it.uom}</td>
+<td>${it.qty}</td>
+<td>${it.rate}</td>
+<td>${it.value}</td>
+<td><button onclick="del(${i})">X</button></td>
+</tr>`;
+});
+
+document.getElementById("grand-total").innerText=total.toFixed(2);
+}
+
+/* ADD */
+document.getElementById("add-item").onclick=()=>{
+let name=document.getElementById("item-name").value;
+let uom=document.getElementById("uom").value;
+
+if(!name||!uom||!qty.value||!rate.value){
+alert("Fill all fields");
+return;
+}
+
+items.push({name,uom,qty:qty.value,rate:rate.value,value:value.value});
+
+document.getElementById("item-name").value="";
+document.getElementById("uom").value="";
+qty.value="";
+rate.value="";
+value.value="";
+
+render();
+};
+
+/* DELETE */
+function del(i){
+items.splice(i,1);
+render();
+}
+
+/* PRINT */
+document.getElementById("print-btn").onclick=()=>{
+
+document.getElementById("p-shop").innerText=document.getElementById("shop-name").value;
+document.getElementById("p-address").innerText=document.getElementById("shop-address").value;
+document.getElementById("p-phone").innerText=document.getElementById("shop-phone").value;
+
+document.getElementById("p-date").innerText=
+document.getElementById("invoice-date").value || new Date().toLocaleDateString();
+
+document.getElementById("p-invoice").innerText=document.getElementById("invoice-number").value;
+
+document.getElementById("p-customer").innerText=document.getElementById("customer-name").value;
+document.getElementById("p-customer-phone").innerText=document.getElementById("customer-phone").value;
+
+let body=document.getElementById("p-body");
+body.innerHTML="";
+let total=0;
+
+items.forEach((it,i)=>{
+total+=+it.value;
+
+body.innerHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${it.name}</td>
+<td>${it.uom}</td>
+<td>${it.qty}</td>
+<td>${it.rate}</td>
+<td>${it.value}</td>
+</tr>`;
+});
+
+document.getElementById("p-total").innerText=total.toFixed(2);
+
+setTimeout(()=>window.print(),300);
+};
+
+/* CLEAR */
+document.getElementById("clear-btn").onclick=()=>{
+items=[];
+render();
+};
+
+/* WHATSAPP */
+document.getElementById("whatsapp-btn").onclick=()=>{
+let msg=`🧾 INVOICE\n\n`;
+
+items.forEach((it,i)=>{
+msg+=`${i+1}. ${it.name} (${it.uom}) ${it.qty}x${it.rate}=₹${it.value}\n`;
+});
+
+msg+=`\nTotal: ₹${document.getElementById("grand-total").innerText}`;
+
+window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+};
+
+</script>
+
+</body>
+</html>

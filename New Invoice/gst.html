@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice Generator</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif;}
+
+body{background:#f4f6fb;padding:20px;}
+
+.container{
+    max-width:900px;
+    margin:auto;
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 10px 20px rgba(0,0,0,0.2);
+}
+
+input,select{
+    width:100%;
+    padding:10px;
+    margin:6px 0;
+    border:1px solid #ccc;
+    border-radius:5px;
+}
+
+button{
+    padding:10px;
+    margin:5px;
+    border:none;
+    color:white;
+    cursor:pointer;
+    border-radius:5px;
+}
+
+#add{background:#4f46e5;}
+#print{background:#28a745;}
+#pdf{background:#007bff;}
+#save{background:#ff9800;}
+#load{background:#009688;}
+#clear{background:#dc3545;}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:8px;
+    text-align:center;
+}
+
+/* hide print */
+#print-area{display:none;}
+
+@media print{
+body{background:white;}
+.container{box-shadow:none;}
+
+#form,#table-area,#total,button{
+    display:none !important;
+}
+
+#print-area{display:block;}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div id="form">
+
+<h3>Shop</h3>
+<input id="shop-name" placeholder="Shop Name">
+<input id="shop-phone" placeholder="Phone">
+<input id="shop-address" placeholder="Address">
+
+<h3>Invoice</h3>
+<input id="invoice-number" placeholder="Invoice Number">
+<input type="date" id="invoice-date">
+
+<h3>Customer</h3>
+<input id="customer-name" placeholder="Customer Name">
+<input id="customer-phone" placeholder="Phone">
+
+<h3>Item</h3>
+<input id="item-name" placeholder="Item Name">
+
+<select id="uom">
+<option value="">UOM</option>
+<option>NOS.</option>
+<option>PCS</option>
+<option>KG</option>
+<option>MTRS</option>
+</select>
+
+<input id="qty" type="number" placeholder="Qty">
+<input id="rate" type="number" placeholder="Rate">
+<input id="value" readonly placeholder="Value">
+
+<input id="gst" type="number" placeholder="GST %">
+<input type="file" id="logo">
+
+<button id="add">Add Item</button>
+<button id="print">Print</button>
+<button id="pdf">PDF</button>
+<button id="save">Save</button>
+<button id="load">Load</button>
+<button id="clear">Clear</button>
+
+</div>
+
+<div id="table-area">
+<table>
+<thead>
+<tr>
+<th>#</th><th>Name</th><th>UOM</th><th>Qty</th><th>Rate</th><th>Value</th><th>X</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+
+<h3 id="total">Total: ₹ <span id="grand">0</span></h3>
+
+<!-- PRINT -->
+<div id="print-area">
+
+<img id="p-logo" style="max-width:100px">
+
+<h2 id="p-shop"></h2>
+<p id="p-address"></p>
+<p id="p-phone"></p>
+
+<hr>
+
+<p>Invoice: <span id="p-invoice"></span></p>
+<p>Date: <span id="p-date"></span></p>
+
+<p><b>Customer:</b> <span id="p-customer"></span></p>
+
+<table>
+<thead>
+<tr>
+<th>#</th><th>Item</th><th>UOM</th><th>Qty</th><th>Rate</th><th>Amount</th>
+</tr>
+</thead>
+<tbody id="p-body"></tbody>
+</table>
+
+<div id="tax"></div>
+
+</div>
+
+</div>
+
+<script>
+
+let items=[];
+let logoData="";
+
+/* auto value */
+document.getElementById("qty").oninput =
+document.getElementById("rate").oninput = function(){
+let q=parseFloat(document.getElementById("qty").value||0);
+let r=parseFloat(document.getElementById("rate").value||0);
+document.getElementById("value").value=(q*r).toFixed(2);
+};
+
+/* add */
+document.getElementById("add").onclick=function(){
+let name=document.getElementById("item-name").value;
+let uom=document.getElementById("uom").value;
+let qty=document.getElementById("qty").value;
+let rate=document.getElementById("rate").value;
+let val=document.getElementById("value").value;
+
+if(!name||!uom||!qty||!rate){
+alert("Fill all fields"); return;
+}
+
+items.push({name,uom,qty,rate,value:val});
+render();
+
+document.getElementById("item-name").value="";
+document.getElementById("uom").value="";
+document.getElementById("qty").value="";
+document.getElementById("rate").value="";
+document.getElementById("value").value="";
+};
+
+/* render */
+function render(){
+let tbody=document.getElementById("tbody");
+tbody.innerHTML="";
+
+items.forEach((it,i)=>{
+tbody.innerHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${it.name}</td>
+<td>${it.uom}</td>
+<td>${it.qty}</td>
+<td>${it.rate}</td>
+<td>${it.value}</td>
+<td><button onclick="del(${i})">X</button></td>
+</tr>`;
+});
+
+let t=items.reduce((s,it)=>s+parseFloat(it.value),0);
+let gst=parseFloat(document.getElementById("gst").value||0);
+let total=t+(t*gst/100);
+
+document.getElementById("grand").innerText=total.toFixed(2);
+}
+
+/* delete */
+function del(i){
+items.splice(i,1);
+render();
+}
+
+/* logo */
+document.getElementById("logo").onchange=function(e){
+let reader=new FileReader();
+reader.onload=function(){logoData=reader.result;}
+reader.readAsDataURL(e.target.files[0]);
+};
+
+/* print */
+document.getElementById("print").onclick=function(){
+
+document.getElementById("p-logo").src=logoData;
+
+document.getElementById("p-shop").innerText=document.getElementById("shop-name").value;
+document.getElementById("p-address").innerText=document.getElementById("shop-address").value;
+document.getElementById("p-phone").innerText=document.getElementById("shop-phone").value;
+
+document.getElementById("p-invoice").innerText=document.getElementById("invoice-number").value;
+document.getElementById("p-date").innerText=document.getElementById("invoice-date").value;
+
+document.getElementById("p-customer").innerText=document.getElementById("customer-name").value;
+
+let body=document.getElementById("p-body");
+body.innerHTML="";
+
+let subtotal=0;
+
+items.forEach((it,i)=>{
+subtotal+=parseFloat(it.value);
+
+body.innerHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${it.name}</td>
+<td>${it.uom}</td>
+<td>${it.qty}</td>
+<td>${it.rate}</td>
+<td>${it.value}</td>
+</tr>`;
+});
+
+let gst=parseFloat(document.getElementById("gst").value||0);
+let gstAmt=subtotal*gst/100;
+let total=subtotal+gstAmt;
+
+document.getElementById("tax").innerHTML=`
+<p>Subtotal: ₹${subtotal.toFixed(2)}</p>
+<p>GST: ₹${gstAmt.toFixed(2)}</p>
+<h3>Total: ₹${total.toFixed(2)}</h3>
+`;
+
+setTimeout(()=>window.print(),300);
+};
+
+/* pdf */
+document.getElementById("pdf").onclick=function(){
+document.getElementById("print").click();
+};
+
+/* save */
+document.getElementById("save").onclick=function(){
+localStorage.setItem("inv",JSON.stringify(items));
+alert("Saved");
+};
+
+/* load */
+document.getElementById("load").onclick=function(){
+items=JSON.parse(localStorage.getItem("inv")||"[]");
+render();
+};
+
+/* clear */
+document.getElementById("clear").onclick=function(){
+items=[];
+render();
+};
+
+</script>
+
+</body>
+</html>
